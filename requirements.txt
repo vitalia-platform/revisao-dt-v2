@@ -1,0 +1,12 @@
+# requirements.txt | Atualizado em: 15-06-2026 16:43:00(GMT-04:00)
+# Instalar com: .venv/bin/pip install -r requirements.txt
+
+# Core
+numpy>=1.26.0           # Cálculo vetorial (embeddings, cosseno)
+psycopg2-binary>=2.9.9  # pgvector + Open WebUI
+python-dotenv>=1.0.0    # .env loader
+pyyaml>=6.0.1           # criteria_config.yaml
+jinja2>=3.1.3           # Templates HTML
+requests>=2.31.0        # HTTP APIs (PubMed, OpenAlex, Ollama)
+docling
+langchain-text-splitters

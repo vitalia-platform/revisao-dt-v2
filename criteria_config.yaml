@@ -1,0 +1,157 @@
+project:
+  title: 'Design Thinking aplicado à Saúde Positiva: Ecossistemas de Movimento, Lazer
+    e Sono para a Manutenção da Saúde e Prevenção de DCNTs (2010-2026)'
+  pcc_question: Como metodologias de Design Thinking aplicadas a ecossistemas de movimento,
+    lazer e sono contribuem para a promoção da Saúde Positiva e prevenção de DCNTs
+    em contextos Urbano, Digital e Institucional, fundamentadas na Teoria da Autodeterminação?
+  query_string: ("Design Thinking" OR "Human-Centered Design" OR "Service Design"
+    OR "Prototyping") AND ("Physical Activity" OR "Sport" OR "Leisure" OR "Well-being"
+    OR "Positive Health")
+  time_range: 2010-2026
+  active_sources:
+  - pubmed
+  - openalex
+  - scopus
+  - web_of_science
+  trending_topics:
+  - Design Thinking
+  - Teoria da Autodeterminação
+  - Salutogênese
+  - Saúde Positiva
+  - Wellness
+  - Cocriação Interprofissional
+  - Educação Interprofissional
+ingestion:
+  mode: calibration
+  calibration_limit: 50
+  main_limit: 1000
+infrastructure:
+  llm_router:
+    backend: remote
+    strategy: fallback
+    model_local: qwen2.5-coder:1.5b
+    url_local: http://localhost:11434
+    model_remote: qwen2.5-coder-vitalia:latest
+    url_remote: http://192.168.0.254:11434
+    provider_cloud: gemini
+    model_cloud: gemini-2.0
+    api_key_cloud: ${GEMINI_API_KEY}
+    timeout_seconds: 1200
+    max_retries: 3
+    allow_cloud_fallback: false
+    num_ctx_local: 8192
+    num_ctx_remote: 32768
+    ping_timeout: 5
+  embeddings: nomic-embed-text
+  batch_size: 1000
+  data_storage: .specify/memory/data_storage
+  docling_parser:
+    enabled: true
+    force_cpu: true
+    threads: 4
+embedding_prefilter:
+  enabled: true
+  model: nomic-embed-text
+  embed_threshold: 0.45
+  batch_size: 10
+  chunking_strategy:
+    chunk_size: 1000
+    overlap: 200
+screening_phase:
+  criteria: {}
+  cot_questions:
+  - id: q1
+    question: O artigo discute a aplicação de princípios de Design, Engenharia de
+      Sistemas ou metodologias correlatas? (Sim/Não)
+  - id: q2
+    question: O artigo envolve aspectos de mudança de comportamento, engajamento ou
+      práticas interprofissionais/pedagógicas em saúde, esporte ou lazer? (Sim/Não)
+  decision_rule: Nova Regra E2E
+relevance_scoring:
+  threshold: 0.6
+  weights:
+    c2_design_methodology: 1
+    c3_interdisciplinary: 0.8
+    sdt_adherence: 0.8
+    community_context: 0.6
+    integrated_health: 0.5
+  community_contexts:
+  - Urbano
+  - Digital
+  - Institucional
+  - Misto
+extraction_phase:
+  extraction_fields:
+  - id: main_topic
+    description: Tópico central do estudo em uma frase objetiva
+  - id: study_design
+    description: 'Tipo de estudo: RCT, quasi-experimental, qualitativo, revisão sistemática,
+      estudo de caso, misto, etc.'
+  - id: methodology
+    description: 'Metodologia principal utilizada (ex: Double Diamond, Human-Centered
+      Design, Design Sprint, pesquisa-ação, etc.)'
+  - id: dt_framework
+    description: Framework de Design Thinking identificado. Se ausente, indicar 'Não
+      aplicável'
+  - id: positive_health_dimension
+    description: 'Dimensão de Saúde Positiva abordada: física, mental, social, espiritual,
+      funcional, participação social, qualidade de vida, bem-estar subjetivo, etc.'
+  - id: population
+    description: 'Quem são os participantes ou beneficiários da intervenção (ex: adultos
+      sedentários, estudantes universitários, profissionais de saúde, comunidade,
+      etc.)'
+  - id: setting
+    description: 'Ambiente da intervenção: atenção primária, universidade, empresa,
+      comunidade, ambiente digital, extensão universitária, etc.'
+  - id: interprofessionality
+    description: O estudo envolve equipes multiprofissionais ou interprofissionais?
+      (Sim/Não + descrição breve)
+  - id: behavioral_change_theory
+    description: 'Teoria ou modelo de mudança comportamental utilizado: SDT, TTM,
+      SCT, Salutogênese, etc. Se ausente, indicar ''Não identificado'''
+  - id: key_findings
+    description: Principais achados e resultados em 2-3 frases objetivas
+  - id: evidence_level
+    description: 'Nível de evidência: I (meta-análise/RS de RCTs), II (RCT), III (quasi-experimental),
+      IV (coorte/caso-controle), V (série de casos/qualitativo), VI (opinião de especialistas)'
+  - id: limitations
+    description: Principais limitações metodológicas apontadas pelos autores
+  - id: pedagogical_implications
+    description: Como os achados podem ser transpostos pedagogicamente para um curso
+      sobre Design Thinking em Saúde Positiva? Seja específico sobre módulos, atividades
+      ou frameworks aplicáveis.
+  - id: course_application
+    description: 'Proposta concreta de uso no curso: qual unidade temática ou atividade
+      prática este artigo subsidia? (ex: ''Empatia na Fase de Descoberta'', ''Prototipagem
+      de intervenções de atividade física'', etc.)'
+  - id: open_access_url
+    description: URL de acesso aberto ao PDF/texto completo, se disponível. Caso contrário,
+      'Não disponível'
+rag_indexing:
+  pgvector_host: ${POSTGRES_HOST}
+  pgvector_port: 5432
+  pgvector_db: ${POSTGRES_DB}
+  pgvector_user: ${POSTGRES_USER}
+  pgvector_password: ${POSTGRES_PASSWORD}
+  webui_url: http://192.168.0.254:4000
+  collections:
+  - id: design-como-metodo
+    name: dt-saude-positiva/design-como-metodo
+    weight: 1
+    trigger_field: dt_framework
+  - id: sdt-adesao
+    name: dt-saude-positiva/sdt-adesao
+    weight: 0.8
+    trigger_field: behavioral_change_theory
+  - id: contexto-comunitario
+    name: dt-saude-positiva/contexto-comunitario
+    weight: 0.6
+    trigger_field: community_context
+  - id: saude-integrada
+    name: dt-saude-positiva/saude-integrada
+    weight: 0.5
+    trigger_field: positive_health_dimension
+dashboard:
+  output_file: PIPELINE.html
+  sse_port: 8000
+  webui_link: http://192.168.0.254:4000

@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pipeline RAG - Revisão Integrativa</title>
+    <!-- js-yaml para manipulação do yaml config -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/js-yaml/4.1.0/js-yaml.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #f8fafc;
+            --text-color: #0f172a;
+            --card-bg: #ffffff;
+            --border-color: #e2e8f0;
+            --primary: #3b82f6;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --gray-text: #64748b;
+            --node-inactive: #cbd5e1;
+            --modal-bg: rgba(0,0,0,0.5);
+            --tooltip-bg: #334155;
+            --tooltip-text: #fff;
+        }
+
+        [data-theme="dark"] {
+            --bg-color: #0f172a;
+            --text-color: #f8fafc;
+            --card-bg: #1e293b;
+            --border-color: #334155;
+            --gray-text: #94a3b8;
+            --node-inactive: #475569;
+            --modal-bg: rgba(0,0,0,0.7);
+            --tooltip-bg: #e2e8f0;
+            --tooltip-text: #0f172a;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            line-height: 1.5;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 2rem;
+            background-color: var(--card-bg);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .controls {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        select, button, input, textarea {
+            padding: 0.5rem 1rem;
+            border-radius: 0.375rem;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-color);
+            color: var(--text-color);
+        }
+
+        button { cursor: pointer; }
+        
+        button.btn-primary {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+        }
+        
+        button.btn-danger {
+            background-color: var(--danger);
+            color: white;
+            border: none;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 350px;
+            gap: 2rem;
+            padding: 2rem;
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .metro-map {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: relative;
+            margin: 2rem 0;
+            padding: 0 1rem;
+        }
+
+        .metro-line {
+            position: absolute;
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background-color: var(--node-inactive);
+            z-index: 1;
+            transform: translateY(-50%);
+        }
+
+        .metro-node {
+            position: relative;
+            z-index: 2;
+            background-color: var(--bg-color);
+            border: 4px solid var(--node-inactive);
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+        }
+        
+        .metro-node.active { border-color: var(--primary); background-color: var(--primary); }
+        .metro-node.completed { border-color: var(--success); background-color: var(--success); }
+
+        .node-label {
+            position: absolute;
+            top: 40px;
+            white-space: nowrap;
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+
+        .feed {
+            height: 400px;
+            overflow-y: auto;
+            border: 1px solid var(--border-color);
+            border-radius: 0.5rem;
+            padding: 1rem;
+            font-family: monospace;
+            background: var(--bg-color);
+        }
+        
+        .hitl-panel {
+            display: none;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        
+        .hitl-item {
+            border: 1px solid var(--border-color);
+            padding: 1rem;
+            border-radius: 0.5rem;
+        }
+        
+        .progress-bar {
+            height: 8px;
+            background-color: var(--border-color);
+            border-radius: 9999px;
+            overflow: hidden;
+            margin-top: 0.5rem;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background-color: var(--primary);
+            transition: width 0.3s;
+        }
+
+        .sidebar-stat {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        /* Modal Styles */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: var(--modal-bg);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background-color: var(--card-bg);
+            padding: 2rem;
+            border-radius: 0.75rem;
+            width: 90%;
+            max-width: 600px;
+            max-height: 90vh;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-label-container {
+            display: flex;
+            align-items: center;
+            margin-bottom: 0.5rem;
+        }
+
+        .form-label {
+            font-weight: 600;
+            margin-right: 0.5rem;
+        }
+
+        .tooltip-icon {
+            display: inline-flex;
+            justify-content: center;
+            align-items: center;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background-color: var(--gray-text);
+            color: var(--card-bg);
+            font-size: 0.75rem;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .tooltip-icon:hover::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 125%;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: var(--tooltip-bg);
+            color: var(--tooltip-text);
+            padding: 0.5rem;
+            border-radius: 0.25rem;
+            white-space: pre-wrap;
+            width: 250px;
+            font-size: 0.75rem;
+            z-index: 10;
+        }
+
+        .form-control {
+            width: 100%;
+        }
+
+        .tab-btn {
+            background: none;
+            border: none;
+            padding: 0.5rem 1rem;
+            cursor: pointer;
+            color: var(--gray-text);
+            font-weight: 600;
+            border-bottom: 2px solid transparent;
+            border-radius: 0;
+        }
+        .tab-btn.active {
+            color: var(--primary);
+            border-bottom: 2px solid var(--primary);
+        }
+    </style>
+</head>
+<body>
+
+    <header class="header">
+        <div>
+            <h2>Dashboard RAG - Saúde Positiva</h2>
+            <p class="gray-text" style="color: var(--gray-text)">Acompanhamento em Tempo Real via SSE</p>
+        </div>
+        <div class="controls">
+            <select id="embedThreshold" onchange="quickUpdateThreshold(this.value)">
+                <option value="0.45">Threshold: 0.45</option>
+                <option value="0.50">Threshold: 0.50</option>
+                <option value="0.55">Threshold: 0.55</option>
+                <option value="0.60">Threshold: 0.60</option>
+                <option value="0.65">Threshold: 0.65</option>
+                <option value="0.70">Threshold: 0.70</option>
+            </select>
+            <button onclick="toggleTheme()">🌓 Theme</button>
+            <button onclick="openConfigModal()">⚙️ Configurações</button>
+            <button class="btn-primary" onclick="window.open('http://192.168.0.254:4000', '_blank')">Abrir Open WebUI ↗</button>
+        </div>
+    </header>
+
+    <div class="container">
+        <main>
+            <!-- Metro Map -->
+            <div class="card">
+                <h3>Pipeline Status</h3>
+                <div class="metro-map">
+                    <div class="metro-line"></div>
+                    <div class="metro-node" id="node-f0" onclick="openPhaseModal('FASE0', 'Fase 0 - Ingestão API-First')"><span class="node-label">Ingestão (F0)</span></div>
+                    <div class="metro-node" id="node-f05" onclick="openPhaseModal('FASE05', 'Fase 0.5 - Pré-filtro Semântico')"><span class="node-label">Pre-filtro (F0.5)</span></div>
+                    <div class="metro-node" id="node-f1" onclick="openPhaseModal('FASE1', 'Fase 1 - Triagem LLM')"><span class="node-label">Triagem (F1)</span></div>
+                    <div class="metro-node" id="node-f15" onclick="openPhaseModal('FASE_AUDITORIA', 'Fase 1.5 - Auditoria HITL')"><span class="node-label">HITL (F1.5)</span></div>
+                    <div class="metro-node" id="node-f2" onclick="openPhaseModal('FASE2', 'Fase 2 - Extração Two-Pass')"><span class="node-label">Extração (F2)</span></div>
+                    <div class="metro-node" id="node-f3" onclick="openPhaseModal('FASE3', 'Fase 3 - Indexação')"><span class="node-label">Indexação (F3)</span></div>
+                </div>
+                <div style="margin-top: 3rem;">
+                    <strong>Fase Atual:</strong> <span id="currentPhaseLabel">Aguardando...</span>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="phaseProgress" style="width: 0%"></div>
+                    </div>
+                    <p style="font-size: 0.875rem; color: var(--gray-text); margin-top: 0.5rem;" id="phaseTask">Iniciando conexão...</p>
+                </div>
+            </div>
+
+            <!-- Central Panel (Feed / HITL / Fichamentos) -->
+            <div class="card">
+                <h3>Monitor Central</h3>
+                
+                <div id="liveFeed" class="feed">
+                    <!-- Logs SSE via JS -->
+                </div>
+                
+                <div id="hitlPanel" class="hitl-panel">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <h4>Auditoria Pendente</h4>
+                        <button class="btn-primary" onclick="recalibrateHitl()">🔄 Reprocessar Amostra</button>
+                    </div>
+                    <div id="hitlItemsContainer"></div>
+                </div>
+            </div>
+        </main>
+
+        <aside>
+            <!-- Knowledge Base Status -->
+            <div class="card">
+                <h3>Pgvector Status</h3>
+                <div class="sidebar-stat"><span>Articles</span><span id="statArticles">0</span></div>
+                <div class="sidebar-stat"><span>Article Chunks</span><span id="statChunks">0</span></div>
+                <div class="sidebar-stat"><span>Document Chunks (WebUI)</span><span id="statDocs">0</span></div>
+            </div>
+
+            <!-- Coleções Temáticas -->
+            <div class="card">
+                <h3>Coleções Pedagógicas</h3>
+                <div id="collectionsContainer">
+                    <!-- Preenchido via SSE -->
+                </div>
+            </div>
+            
+            <!-- VRAM / Hardware -->
+            <div class="card">
+                <h3>Hardware Info</h3>
+                <div class="sidebar-stat"><span>Backend</span><span id="statBackend">Ollama Local</span></div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Configuration Modal -->
+    <div id="configModal" class="modal-overlay">
+        <div class="modal-content">
+            <h3 style="margin-bottom: 1.5rem;">Configurações (criteria_config.yaml)</h3>
+            
+            <div class="tabs" style="display: flex; gap: 1rem; margin-bottom: 1.5rem; border-bottom: 1px solid var(--border-color);">
+                <button class="tab-btn active" onclick="switchTab('tab-infra')">Infra & Modelos</button>
+                <button class="tab-btn" onclick="switchTab('tab-params')">Parâmetros</button>
+                <button class="tab-btn" onclick="switchTab('tab-criteria')">Triagem</button>
+            </div>
+            
+            <div id="tab-infra" class="tab-content" style="display: block;">
+                <div class="form-group" style="display: flex; gap: 1rem; align-items: end;">
+                    <button id="btnScan" class="btn-primary" onclick="scanModels()" style="width: 100%;">🔄 Escanear Redes e Modelos</button>
+                </div>
+                
+                <div class="form-group">
+                    <pre id="scanLogs" class="feed" style="height: 150px; font-size: 0.8rem; display: none; margin-bottom: 1rem;"></pre>
+                </div>
+
+                <div class="form-group">
+                    <div class="form-label-container">
+                        <label class="form-label">Provedor Cloud</label>
+                        <div class="tooltip-icon" data-tooltip="Provedor LLM da Nuvem testado. A chave API deve estar no .env.">?</div>
+                    </div>
+                    <!-- Select populate dinamico -->
+                    <select id="cfg_provider_cloud" class="form-control">
+                        <option value="gemini">Gemini</option>
+                        <option value="openai">OpenAI</option>
+                        <option value="anthropic">Anthropic</option>
+                    </select>
+                </div>
+
+                <div class="form-group" style="display: flex; gap: 1rem;">
+                    <div style="flex: 1;">
+                        <div class="form-label-container">
+                            <label class="form-label">Backend Principal</label>
+                            <div class="tooltip-icon" data-tooltip="Define qual servidor vai rotear as chamadas primárias.">?</div>
+                        </div>
+                        <select id="cfg_backend" class="form-control">
+                            <option value="remote">Remoto (Servidor Dedicado)</option>
+                            <option value="local">Local (Máquina Atual)</option>
+                            <option value="cloud">Nuvem</option>
+                        </select>
+                    </div>
+                    <div style="flex: 1;">
+                        <div class="form-label-container">
+                            <label class="form-label">Estratégia</label>
+                        </div>
+                        <select id="cfg_strategy" class="form-control">
+                            <option value="fallback">Fallback (Tenta outro se falhar)</option>
+                            <option value="strict">Estrita (Apenas o Backend selecionado)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div style="border: 1px solid var(--border-color); padding: 1rem; border-radius: 0.5rem; margin-bottom: 1.5rem;">
+                    <h4 style="margin-bottom: 1rem; color: var(--primary);">💻 Nó Remoto (Servidor)</h4>
+                    <div class="form-group">
+                        <label class="form-label">URL Remota</label>
+                        <input type="text" id="cfg_url_remote" class="form-control" list="ollamaServersList">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Modelo Remoto</label>
+                        <input type="text" id="cfg_model_remote" class="form-control" list="localModelsList">
+                    </div>
+                </div>
+
+                <div style="border: 1px solid var(--border-color); padding: 1rem; border-radius: 0.5rem; margin-bottom: 1.5rem;">
+                    <h4 style="margin-bottom: 1rem;">🏠 Nó Local (Sua Máquina)</h4>
+                    <div class="form-group">
+                        <label class="form-label">URL Local</label>
+                        <input type="text" id="cfg_url_local" class="form-control" list="ollamaServersList" placeholder="http://localhost:11434">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Modelo Local</label>
+                        <input type="text" id="cfg_model_local" class="form-control" list="localModelsList">
+                    </div>
+                </div>
+                
+                <datalist id="ollamaServersList"></datalist>
+                <datalist id="localModelsList"></datalist>
+                
+                <div class="form-group">
+                    <div class="form-label-container">
+                        <label class="form-label">Data Storage</label>
+                        <div class="tooltip-icon" data-tooltip="Caminho relativo onde os dados persistentes serão salvos.">?</div>
+                    </div>
+                    <input type="text" id="cfg_data_storage" class="form-control">
+                </div>
+            </div>
+            
+            <div id="tab-params" class="tab-content" style="display: none;">
+                <div class="form-group">
+                    <div class="form-label-container">
+                        <label class="form-label">Pré-filtro Threshold (Fase 0.5)</label>
+                        <div class="tooltip-icon" data-tooltip="Limiar de similaridade de cosseno (ex: 0.45).">?</div>
+                    </div>
+                    <input type="number" step="0.01" min="0" max="1" id="cfg_embed_threshold" class="form-control">
+                </div>
+
+                <div class="form-group">
+                    <div class="form-label-container">
+                        <label class="form-label">Triagem Relevance Threshold (Fase 1)</label>
+                        <div class="tooltip-icon" data-tooltip="Nota mínima exigida na triagem profunda via LLM.">?</div>
+                    </div>
+                    <input type="number" step="0.01" min="0" max="1" id="cfg_relevance_threshold" class="form-control">
+                </div>
+            </div>
+
+            <div id="tab-criteria" class="tab-content" style="display: none;">
+                <div class="form-group">
+                    <div class="form-label-container">
+                        <label class="form-label">Regra de Decisão (Fase 1)</label>
+                        <div class="tooltip-icon" data-tooltip="Lógica final fornecida ao modelo para aprovar/recusar o artigo.">?</div>
+                    </div>
+                    <textarea id="cfg_decision_rule" class="form-control" rows="8"></textarea>
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 2rem; border-top: 1px solid var(--border-color); padding-top: 1rem;">
+                <button onclick="closeConfigModal()">Cancelar</button>
+                <button class="btn-primary" onclick="saveConfig()">Salvar e Validar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Phase Info Modal -->
+    <div class="modal-overlay" id="phaseModal" onclick="if(event.target===this) closePhaseModal()">
+        <div class="modal-content">
+            <h2 id="phaseModalTitle" style="margin-bottom: 1rem; color: var(--primary);">Informação da Fase</h2>
+            <p id="phaseModalDesc" style="color: var(--gray-text); line-height: 1.6;"></p>
+            <div style="margin-top: 2rem; display: flex; justify-content: flex-end;">
+                <button class="btn-primary" onclick="closePhaseModal()">Entendi</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentYamlObject = null;
+        let phasesCache = {};
+        
+        async function fetchPhasesInfo() {
+            try {
+                const res = await fetch('/api/phases/info');
+                const data = await res.json();
+                if (data.phases) {
+                    phasesCache = data.phases;
+                }
+            } catch (err) {
+                console.error("Erro ao carregar Spec das Fases", err);
+            }
+        }
+        
+        // Formata o Markdown leve retornado pela Spec para HTML simples
+        function formatMarkdown(text) {
+            if (!text) return "Informação da fase não encontrada na Spec.";
+            return text
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\n\n/g, '<br><br>')
+                .replace(/\n- /g, '<br>• ');
+        }
+        
+        function openPhaseModal(tagId, fallbackTitle) {
+            document.getElementById('phaseModalTitle').innerText = fallbackTitle;
+            document.getElementById('phaseModalDesc').innerHTML = formatMarkdown(phasesCache[tagId]);
+            document.getElementById('phaseModal').style.display = 'flex';
+        }
+        
+        function closePhaseModal() {
+            document.getElementById('phaseModal').style.display = 'none';
+        }
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            html.dataset.theme = html.dataset.theme === 'dark' ? 'light' : 'dark';
+        }
+
+        // --- Config Modal Logic ---
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            document.getElementById(tabId).style.display = 'block';
+            event.target.classList.add('active');
+        }
+
+        async function scanModels() {
+            const btn = document.getElementById('btnScan');
+            const logsPre = document.getElementById('scanLogs');
+            btn.disabled = true;
+            btn.innerText = "⏳ Escaneando... (Pode demorar vários segundos para inferir)";
+            logsPre.style.display = 'block';
+            logsPre.innerText = "Iniciando varredura e testes reais (3 inferências por modelo)...";
+            
+            try {
+                const res = await fetch('/api/models/scan', { method: 'POST' });
+                const data = await res.json();
+                
+                logsPre.innerText = data.logs;
+                
+                if (data.valid_local_models && data.valid_local_models.length > 0) {
+                    const datalist = document.getElementById('localModelsList');
+                    const serverList = document.getElementById('ollamaServersList');
+                    datalist.innerHTML = '';
+                    serverList.innerHTML = '';
+                    
+                    const uniqueServers = new Set();
+                    data.valid_local_models.forEach(m => {
+                        const opt = document.createElement('option');
+                        opt.value = m.name;
+                        opt.text = `[Média: ${m.latency}s] ${m.name} (${m.server})`;
+                        datalist.appendChild(opt);
+                        uniqueServers.add(m.server);
+                    });
+                    
+                    uniqueServers.forEach(s => {
+                        const opt = document.createElement('option');
+                        opt.value = s;
+                        serverList.appendChild(opt);
+                    });
+                    
+                    const curVal = document.getElementById('cfg_model_local').value;
+                }
+                
+                if (data.valid_cloud_providers && data.valid_cloud_providers.length > 0) {
+                    const selCloud = document.getElementById('cfg_provider_cloud');
+                    selCloud.innerHTML = '';
+                    data.valid_cloud_providers.forEach(p => {
+                        const opt = document.createElement('option');
+                        opt.value = p;
+                        opt.text = p.charAt(0).toUpperCase() + p.slice(1);
+                        selCloud.appendChild(opt);
+                    });
+                }
+                
+            } catch (err) {
+                logsPre.innerText += "\n\n❌ Erro de comunicação com a API: " + err;
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "🔄 Escanear Redes e Modelos";
+            }
+        }
+
+        async function openConfigModal() {
+            try {
+                const res = await fetch('/api/config');
+                const data = await res.json();
+                
+                currentYamlObject = jsyaml.load(data.yaml_content);
+                
+                // Mapear p/ form
+                document.getElementById('cfg_data_storage').value = currentYamlObject.infrastructure?.data_storage || '';
+                
+                const r = currentYamlObject.infrastructure?.llm_router || {};
+                document.getElementById('cfg_backend').value = r.backend || 'remote';
+                document.getElementById('cfg_strategy').value = r.strategy || 'fallback';
+                document.getElementById('cfg_url_remote').value = r.url_remote || '';
+                document.getElementById('cfg_model_remote').value = r.model_remote || '';
+                document.getElementById('cfg_url_local').value = r.url_local || '';
+                document.getElementById('cfg_model_local').value = r.model_local || '';
+                
+                const cloudProv = currentYamlObject.infrastructure?.llm_router?.provider_cloud;
+                if (cloudProv) {
+                    const sel = document.getElementById('cfg_provider_cloud');
+                    if (![...sel.options].find(o => o.value === cloudProv)) {
+                        sel.innerHTML += `<option value="${cloudProv}">${cloudProv}</option>`;
+                    }
+                    sel.value = cloudProv;
+                }
+                
+                document.getElementById('cfg_embed_threshold').value = currentYamlObject.embedding_prefilter?.embed_threshold || 0.45;
+                document.getElementById('cfg_relevance_threshold').value = currentYamlObject.relevance_scoring?.threshold || 0.6;
+                document.getElementById('cfg_decision_rule').value = currentYamlObject.screening_phase?.decision_rule || '';
+                
+                document.getElementById('configModal').style.display = 'flex';
+            } catch (err) {
+                alert("Erro ao carregar configurações: " + err);
+            }
+        }
+
+        function closeConfigModal() {
+            document.getElementById('configModal').style.display = 'none';
+        }
+
+        async function saveConfig() {
+            if (!currentYamlObject) return;
+
+            // Mapear do Form p/ objeto
+            if(!currentYamlObject.infrastructure) currentYamlObject.infrastructure = {};
+            currentYamlObject.infrastructure.data_storage = document.getElementById('cfg_data_storage').value;
+            
+            if(!currentYamlObject.infrastructure.llm_router) currentYamlObject.infrastructure.llm_router = {};
+            const r = currentYamlObject.infrastructure.llm_router;
+            
+            r.backend = document.getElementById('cfg_backend').value;
+            r.strategy = document.getElementById('cfg_strategy').value;
+            r.url_remote = document.getElementById('cfg_url_remote').value;
+            r.model_remote = document.getElementById('cfg_model_remote').value;
+            r.url_local = document.getElementById('cfg_url_local').value;
+            r.model_local = document.getElementById('cfg_model_local').value;
+            
+            const pCloud = document.getElementById('cfg_provider_cloud').value;
+            currentYamlObject.infrastructure.llm_router.provider_cloud = pCloud;
+            if (pCloud === 'gemini') {
+                currentYamlObject.infrastructure.llm_router.api_key_cloud = '${GEMINI_API_KEY}';
+            } else if (pCloud === 'openai') {
+                currentYamlObject.infrastructure.llm_router.api_key_cloud = '${OPENAI_API_KEY}';
+            } else if (pCloud === 'anthropic') {
+                currentYamlObject.infrastructure.llm_router.api_key_cloud = '${ANTHROPIC_API_KEY}';
+            }
+            
+            if(!currentYamlObject.embedding_prefilter) currentYamlObject.embedding_prefilter = {};
+            currentYamlObject.embedding_prefilter.embed_threshold = parseFloat(document.getElementById('cfg_embed_threshold').value);
+            
+            if(!currentYamlObject.relevance_scoring) currentYamlObject.relevance_scoring = {};
+            currentYamlObject.relevance_scoring.threshold = parseFloat(document.getElementById('cfg_relevance_threshold').value);
+            
+            if(!currentYamlObject.screening_phase) currentYamlObject.screening_phase = {};
+            currentYamlObject.screening_phase.decision_rule = document.getElementById('cfg_decision_rule').value;
+
+            try {
+                const newYaml = jsyaml.dump(currentYamlObject);
+                const res = await fetch('/api/config/save', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ yaml_content: newYaml })
+                });
+                
+                const result = await res.json();
+                if (result.status === 'ok') {
+                    alert('Configurações validadas e salvas com sucesso!');
+                    closeConfigModal();
+                } else {
+                    alert('Erro de validação: ' + result.message);
+                }
+            } catch (err) {
+                alert("Falha inesperada ao salvar: " + err);
+            }
+        }
+
+        async function quickUpdateThreshold(val) {
+            try {
+                const res = await fetch('/api/config');
+                const data = await res.json();
+                const obj = jsyaml.load(data.yaml_content);
+                if(!obj.embedding_prefilter) obj.embedding_prefilter = {};
+                obj.embedding_prefilter.embed_threshold = parseFloat(val);
+                
+                const newYaml = jsyaml.dump(obj);
+                const saveRes = await fetch('/api/config/save', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ yaml_content: newYaml })
+                });
+                const result = await saveRes.json();
+                if (result.status !== 'ok') {
+                    alert("Erro ao aplicar threshold rápido: " + result.message);
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // --- SSE Event Logic ---
+        const eventSource = new EventSource('/events');
+        
+        eventSource.onmessage = function(event) {
+            const data = JSON.parse(event.data);
+            updateDashboard(data);
+        };
+
+        function updateDashboard(data) {
+            const phases = ['fase0_ingestion', 'fase05_embedding', 'fase1_screening', 'fase1_5_auditoria', 'fase2b_extraction', 'fase3_synthesis'];
+            const nodeIds = ['node-f0', 'node-f05', 'node-f1', 'node-f15', 'node-f2', 'node-f3'];
+            
+            let currentIdx = -1;
+            if (data.state && data.state.phase_dir) {
+                currentIdx = phases.indexOf(data.state.phase_dir);
+                
+                nodeIds.forEach((id, i) => {
+                    const el = document.getElementById(id);
+                    if (i < currentIdx) {
+                        el.className = 'metro-node completed';
+                    } else if (i === currentIdx) {
+                        el.className = 'metro-node active';
+                    } else {
+                        el.className = 'metro-node';
+                    }
+                });
+                
+                document.getElementById('currentPhaseLabel').innerText = data.state.phase_label || data.state.phase_dir;
+                document.getElementById('phaseTask').innerText = data.state.current_task || 'Processando...';
+                
+                if (data.state.total_target > 0) {
+                    const pct = (data.state.total_processed / data.state.total_target) * 100;
+                    document.getElementById('phaseProgress').style.width = pct + '%';
+                }
+            }
+
+            const liveFeed = document.getElementById('liveFeed');
+            const hitlPanel = document.getElementById('hitlPanel');
+            
+            if (data.state && data.state.phase_dir === 'fase1_5_auditoria') {
+                liveFeed.style.display = 'none';
+                hitlPanel.style.display = 'flex';
+                renderHitlItems(data.hitl_pending || []);
+            } else {
+                liveFeed.style.display = 'block';
+                hitlPanel.style.display = 'none';
+                
+                if (data.log_msg) {
+                    const p = document.createElement('div');
+                    p.innerText = `> ${data.log_msg}`;
+                    liveFeed.appendChild(p);
+                    liveFeed.scrollTop = liveFeed.scrollHeight;
+                }
+            }
+            
+            if (data.pg_stats) {
+                document.getElementById('statArticles').innerText = data.pg_stats.articles || 0;
+                document.getElementById('statChunks').innerText = data.pg_stats.article_chunks || 0;
+                document.getElementById('statDocs').innerText = data.pg_stats.document_chunk || 0;
+            }
+            
+            if (data.collections) {
+                const cCont = document.getElementById('collectionsContainer');
+                cCont.innerHTML = '';
+                for (const [colName, count] of Object.entries(data.collections)) {
+                    cCont.innerHTML += `<div class="sidebar-stat"><span>${colName}</span><span>${count}</span></div>`;
+                }
+            }
+        }
+
+        function renderHitlItems(items) {
+            const container = document.getElementById('hitlItemsContainer');
+            container.innerHTML = '';
+            
+            if (items.length === 0) {
+                container.innerHTML = '<p>Nenhum artigo aguardando revisão manual no momento.</p>';
+                return;
+            }
+            
+            items.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'hitl-item';
+                div.innerHTML = `
+                    <h4>${item.title}</h4>
+                    <p style="font-size: 0.8rem; margin-bottom: 0.5rem">Score: ${item.relevance_score} | Original: ${item.llm_decision}</p>
+                    <div style="margin-bottom: 0.5rem">
+                        ${item.cot_tags}
+                    </div>
+                    <textarea id="just_${item.doi}" placeholder="Justificativa da reversão..." style="width: 100%; height: 60px; margin-bottom: 0.5rem"></textarea>
+                    <div>
+                        <button class="btn-primary" onclick="submitHitl('${item.doi}', 'MANTER')">✅ Aprovar Decisão</button>
+                        <button class="btn-danger" onclick="submitHitl('${item.doi}', 'REVERTER')">🔄 Reverter Decisão</button>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+        
+        async function submitHitl(doi, decision) {
+            const just = document.getElementById(`just_${doi}`).value;
+            if (decision === 'REVERTER' && !just.trim()) {
+                alert('Justificativa obrigatória para reversão.');
+                return;
+            }
+            
+            await fetch('/api/hitl/submit', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ doi, decision, justification: just })
+            });
+            alert('Decisão gravada. O artigo sairá da fila no próximo ciclo de atualização.');
+        }
+
+        async function recalibrateHitl() {
+            if (!confirm('Deseja enviar as justificativas para o LLM recalibrar a Regra de Decisão e iniciar o reprocessamento da Fase 1?')) return;
+            
+            try {
+                const res = await fetch('/api/hitl/recalibrate', { method: 'POST' });
+                const result = await res.json();
+                if (result.status === 'ok') {
+                    alert(result.message);
+                } else {
+                    alert('Erro: ' + result.message);
+                }
+            } catch (err) {
+                alert('Falha na comunicação: ' + err);
+            }
+        }
+        // Carrega imediatamente, sem depender de window.onload
+        fetchPhasesInfo().then(() => {
+            console.log("Spec fetch attempt finished. Keys in cache:", Object.keys(phasesCache));
+        });
+    </script>
+</body>
+</html>
