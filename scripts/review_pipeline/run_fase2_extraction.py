@@ -1,4 +1,4 @@
-# scripts/review_pipeline/run_fase2_extraction.py | Atualizado em: 11-06-2026 08:00:00(GMT-04:00)
+# scripts/review_pipeline/run_fase2_extraction.py | Atualizado em: 17-06-2026 21:35:11(GMT-04:00)
 """
 run_fase2_extraction.py — Extração Profunda e Fichamento Acadêmico dos Arquivos (Fase 2)
 

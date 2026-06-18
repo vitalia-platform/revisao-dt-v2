@@ -1,4 +1,4 @@
-# scripts/review_pipeline/embed_and_index.py | Atualizado em: 15-06-2026 18:39:00(GMT-04:00)
+# scripts/review_pipeline/embed_and_index.py | Atualizado em: 17-06-2026 21:35:11(GMT-04:00)
 import os
 import sys
 import csv

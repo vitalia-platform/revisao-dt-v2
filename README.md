@@ -1,3 +1,4 @@
+<!-- README.md | Atualizado em: 17-06-2026 21:35:11(GMT-04:00) -->
 # Vitalia Review Template
 
 **Framework de Revisão Sistemática Orquestrado por Agentes LLM (Zero-Touch & HITL)**
@@ -41,7 +42,13 @@ O framework é desenhado em **Fases Assíncronas e Idempotentes**. Se a máquina
 
 ## ⚙️ Como Começar (Passo a Passo)
 
-1. Crie seu arquivo `.env` copiando o exemplo e coloque suas chaves (se aplicável):
+1. Clone o repositório do template oficial:
+   ```bash
+   git clone https://github.com/vitalia-platform/revisao-dt-v2.git
+   cd revisao-dt-v2
+   ```
+
+2. Crie seu arquivo `.env` copiando o exemplo e coloque suas chaves (se aplicável):
    ```bash
    cp .env.example .env
    ```
